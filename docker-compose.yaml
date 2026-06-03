@@ -1,0 +1,40 @@
+name: Data-Lake-IoT-Industry
+
+services:
+  # MinIO standalone server
+  minio:
+    image: quay.io/minio/minio # Pour en savoir plus sur quay.io: https://blog.stephane-robert.info/docs/conteneurs/registres/quay-io/
+    hostname: minio
+    container_name: minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    env_file:
+      - .env.minio
+    command: server /data --console-address ":9001"
+    networks:
+      - minio-network
+    volumes:
+      - ./data/minio:/data
+
+  # MinIO Client (mc) pour interagir avec le serveur MinIO
+  minio-mc:
+    image: quay.io/minio/mc
+    hostname: minio-mc
+    container_name: minio-mc
+    depends_on:
+      - minio
+    entrypoint: /bin/bash
+    stdin_open: true
+    tty: true
+    env_file:
+      - .env.minio
+    networks:
+      - minio-network
+    volumes:
+      - ./scripts/minio_setup.sh:/scripts/setup.sh
+      - ./minio/policies:/policies
+
+networks:
+  minio-network:
+    driver: bridge
