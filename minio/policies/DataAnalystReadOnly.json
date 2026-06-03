@@ -1,0 +1,39 @@
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Sid": "DataAnalystListBucket",
+            "Effect": "Allow",
+            "Principal": {
+                "AWS": [
+                    "data-analyst"
+                ]
+            },
+            "Action": [
+                "s3:ListBucket",
+                "s3:ListBucketVersions"
+            ],
+            "Resource": [
+                "arn:aws:s3:::curated",
+                "arn:aws:s3:::archive"
+            ]
+        },
+        {
+            "Sid": "DataAnalystReadOnly",
+            "Effect": "Allow",
+            "Principal": {
+                "AWS": [
+                    "data-analyst"
+                ]
+            },
+            "Action": [
+                "s3:GetObject",
+                "s3:GetObjectVersion"
+            ],
+            "Resource": [
+                "arn:aws:s3:::curated/*",
+                "arn:aws:s3:::archive/*"
+            ]
+        }
+    ]
+}

@@ -1,0 +1,78 @@
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Sid": "DataEngineerListBucket",
+            "Effect": "Allow",
+            "Principal": {
+                "AWS": [
+                    "data-engineer"
+                ]
+            },
+            "Action": [
+                "s3:ListBucket",
+                "s3:ListBucketVersions"
+            ],
+            "Resource": [
+                "arn:aws:s3:::raw",
+                "arn:aws:s3:::staging",
+                "arn:aws:s3:::curated",
+                "arn:aws:s3:::archive"
+            ]
+        },
+        {
+            "Sid": "DataEngineerReadWrite",
+            "Effect": "Allow",
+            "Principal": {
+                "AWS": [
+                    "data-engineer"
+                ]
+            },
+            "Action": [
+                "s3:GetObject",
+                "s3:GetObjectVersion",
+                "s3:PutObject",
+                "s3:DeleteObject",
+                "s3:DeleteObjectVersion"
+            ],
+            "Resource": [
+                "arn:aws:s3:::raw/*",
+                "arn:aws:s3:::staging/*",
+                "arn:aws:s3:::curated/*"
+            ]
+        },
+        {
+            "Sid": "DataEngineerReadOnlyArchive",
+            "Effect": "Allow",
+            "Principal": {
+                "AWS": [
+                    "data-engineer"
+                ]
+            },
+            "Action": [
+                "s3:GetObject",
+                "s3:GetObjectVersion"
+            ],
+            "Resource": [
+                "arn:aws:s3:::archive/*"
+            ]
+        },
+        {
+            "Sid": "DataEngineerDenyArchiveModification",
+            "Effect": "Deny",
+            "Principal": {
+                "AWS": [
+                    "data-engineer"
+                ]
+            },
+            "Action": [
+                "s3:PutObject",
+                "s3:DeleteObject",
+                "s3:DeleteObjectVersion"
+            ],
+            "Resource": [
+                "arn:aws:s3:::archive/*"
+            ]
+        }
+    ]
+}
