@@ -34,21 +34,57 @@ Vous êtes Data Engineer chez IndustrIA, une ESN spécialisée dans la valorisat
 
 ### Vocabulary
 
+#### Bucket
+
+C'est un conteneur logique pour regrouper des objets (similaire à un répertoire racine). Par objet, on entend un fichier stocké avec ses métadonnées (nom, taille, type MIME, version).
+
+*Note: le type MIME [Multipurpose Internet Mail Extensions], aussi appelé type de médias, est un format de données sur internet en deux parties.*
+
+#### Erasure coding (codage par effacement)
+
+Les données sont divisées en blocs de données et blocs de parité. Cela permet de reconstruire les données en cas de perte de disques.
+
+*Configuration typique: 4 données + 4 parité = 8 disques minimum*
+
+#### Mode distribué
+
+Plusieurs noeuds forment un cluster. Grâce à la réplication automatique des données sur plusieurs noeuds, le cluster présente une tolérance aux pannes de noeuds.
+
 #### Maintenance prédictive
 
 Principe de maintenance d'un système industrielle reposant sur des données de capteurs pour détecter des situations d'anomalies qui pourraient entraîner des dégâts. Elle se base sur l'analyse prédictive de ces données de capteurs.
 
+## Installation
 
+* Lancer les conteneurs
+```bash
+docker compose up -d
+```
 
+* Attacher un script au conteneur minio-mc
+* Lancer le script setup.sh dans ce conteneur
+```bash
+chmod u+x scripts/setup.sh
+./scripts/setup.sh
+```
+
+## UI Interface
+
+Go to http://localhost:9001
+
+You can connect as admin, data-engineer, or data-analyst
 
 
 ## Useful links
 
 ### minIO
 
-* https://blog.stephane-robert.info/docs/services/stockage/minio/
+* Introductory tutorial: https://blog.stephane-robert.info/docs/services/stockage/minio/
 * https://www.reddit.com/r/selfhosted/comments/1svxsx1/minio_repository_was_archived_on_apr_25_2026/?utm_source=chatgpt.com
 * https://blog.elest.io/rustfs-vs-seaweedfs-vs-garage-which-minio-alternative-should-you-pick/
+* About policies: https://oneuptime.com/blog/post/2026-01-27-minio-bucket-policies/view
+* About policies for anonymous request: https://docs.min.io/aistor/reference/cli/mc-anonymous/
+
 
 Note: minIO n'est plus maintenu dans sa version open-source. La communauté semble même aller jusqu'à dire que certaines fonctionnalités essentielles ont été supprimées volontairement et que la dernière version ne serait pas celle qui a le plus de valeur.
 
@@ -65,6 +101,10 @@ Note: minIO n'est plus maintenu dans sa version open-source. La communauté semb
 * https://blog.stephane-robert.info/docs/services/stockage/garage/
 * https://garagehq.deuxfleurs.fr/
 
+### quay.io
+
+* https://blog.stephane-robert.info/docs/conteneurs/registres/quay-io/
+
 ----
 
 ## Logbook
@@ -78,3 +118,16 @@ Note: minIO n'est plus maintenu dans sa version open-source. La communauté semb
   - minIO community étant archivé, je vais tout de même utiliser minIO pour ce projet.
   - Pour le projet fil rouge, je me pencherai sur garage à la place.
 
+### Day 2
+* Create docker compose for minIO
+  - image from quay.io (redHat): https://quay.io/repository/
+  - tried to follow tutorial: https://quay.io/tutorial/ but stucked on step 4 waiting for push while push was done...
+  - Must login before pulling the image quay.io/minio/minio: `docker login quay.io`
+* Premier essai avec minIO: https://blog.stephane-robert.info/docs/services/stockage/minio
+  - Possibilité de démarrage automatique : https://blog.stephane-robert.info/docs/services/stockage/minio/#démarrage-en-tant-que-service
+  - Installation minIO CLI en local
+  - Configuration d'un conteneur minio-mc avec shell attaché (plus propre)
+  - Création d'un alias pour le serveur : https://blog.stephane-robert.info/docs/services/stockage/minio/#configuration-dun-alias
+* Creation des buckets raw, staging, curated, archive
+* Creation des users data-engineer, data-analyst
+* Creation des policies pour ces users: `./minio/policies/*`
