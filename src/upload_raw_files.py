@@ -39,28 +39,6 @@ def upload_file(file_path: str, file_name: str):
         print(f"An error occurred: {e}")
 
 
-def upload_file(file_path: str, file_name: str):
-    """
-    Uploads a file to a specified bucket in MinIO.
-
-    Args:
-        file_path (str): The local path of the file to be uploaded.
-        file_name (str): The name to give the file in the bucket.
-
-    Raises:
-        NoCredentialsError: If the MinIO credentials are invalid.
-        Exception: For any other errors that occur during the upload process.
-    """
-    try:
-        # Upload the file to MinIO
-        s3.Bucket(BUCKET_NAME).put_object(Key=file_name, Body=open(file_path, "rb"))
-        print(f"File {file_name} uploaded successfully to {BUCKET_NAME}.")
-    except NoCredentialsError:
-        print("Error: Invalid credentials.")
-    except Exception as e:
-        print(f"An error occurred: {e}")
-
-
 def download_file(file_name: str, download_path: str):
     """
     Downloads a file from a specified bucket in MinIO.
