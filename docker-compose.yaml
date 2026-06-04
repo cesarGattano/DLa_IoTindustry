@@ -78,9 +78,10 @@ x-airflow-common: &airflow-common
     # WARNING: Use _PIP_ADDITIONAL_REQUIREMENTS option ONLY for a quick checks
     # for other purpose (development, test and especially production usage) build/extend Airflow image.
     _PIP_ADDITIONAL_REQUIREMENTS: ${_PIP_ADDITIONAL_REQUIREMENTS:-}
-    # The following line can be used to set a custom config file, stored in the local config folder
     WORK_DIR: ${WORK_DIR:-/opt/airflow}
     AIRFLOW_CONFIG: "${WORK_DIR:-/opt/airflow}/config/airflow.cfg"
+  env_file:
+    - .env
   volumes:
     - ${AIRFLOW_PROJ_DIR:-.}/dags:${WORK_DIR:-/opt/airflow}/dags
     - ${AIRFLOW_PROJ_DIR:-.}/logs:${WORK_DIR:-/opt/airflow}/logs
@@ -89,7 +90,7 @@ x-airflow-common: &airflow-common
     - ${AIRFLOW_PROJ_DIR:-.}/data:${WORK_DIR:-/opt/airflow}/data
     - ${AIRFLOW_PROJ_DIR:-.}/kpi:${WORK_DIR:-/opt/airflow}/kpi
   networks:
-    - minio-network
+    - airflow-network
   user: "${AIRFLOW_UID:-50000}:0"
   depends_on: &airflow-common-depends-on
     redis:
@@ -109,7 +110,7 @@ services:
       - "9000:9000"
       - "9001:9001"
     env_file:
-      - .env.minio
+      - .env
     command: server /data --console-address ":9001"
     networks:
       - minio-network
@@ -136,7 +137,7 @@ services:
     stdin_open: true
     tty: true
     env_file:
-      - .env.minio
+      - .env
     networks:
       - minio-network
     volumes:
@@ -263,6 +264,7 @@ services:
     command: celery worker
     networks:
       - airflow-network
+      - minio-network
     healthcheck:
       # yamllint disable rule:line-length
       test:
