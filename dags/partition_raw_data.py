@@ -4,6 +4,7 @@ Airflow DAG: partition raw data and standardize them
 This DAG runs manually and include the following tasks:
 1. download the raw data from the MinIO bucket raw,
 2. standardize the raw data:
+    * Create a uuid column as the primary key,
     * convert timestamp column into datetime [s],
     * rename the columns (lower case),
     * convert column label to isAnomaly (bool), and
@@ -25,6 +26,16 @@ import pendulum
 
 import pandas as pd
 import io
+from enum import StrEnum
+import uuid
+
+
+class ProductionLine(StrEnum):
+    A = "A"
+    B = "B"
+    C = "C"
+    D = "D"
+    E = "E"
 
 
 @dag(
@@ -71,10 +82,30 @@ def normalize_and_partition_raw_data():
             Exception: For any other errors that occur during the download process.
         """
 
-        # Download the file from MinIO
+        # Download the file from MinIO as a dataframe
         obj = s3.Bucket(BUCKET_NAME).Object(file_name).get()
         df = pd.read_csv(io.StringIO(obj["Body"].read().decode("utf-8")))
-        print(df)
+        # Create a universal unique identifier column as the primary key
+        df["uuid"] = [uuid.uuid4() for _ in range(len(df))]
+        df.set_index("uuid", inplace=True)
+        # Lower case the column names
+        df.columns = [col.lower() for col in df.columns]
+        # Convert timestamp column into datetime [s]
+        df["timestamp"] = pd.to_datetime(df["timestamp"], format="%Y-%m-%d %H:%M:%S")
+        # Convert column label to isAnomaly (bool)
+        df["isanomaly"] = df["label"].astype(bool)
+        df.drop(columns=["label"], inplace=True)
+        # Add column production_line (strEnum {A, B, C, D, E})
+        production_line = ProductionLine(file_name.split("/")[1][-1])
+        df["production_line"] = production_line
+        # Add optional elapsed_time column if not present
+        if "elapsed_time" not in df.columns:
+            df["elapsed_time"] = pd.NA
+        # Upload dataframe as temporary file to MinIO
+        s3.Bucket(BUCKET_NAME).put_object(
+            Key="tmp/" + "transformed_" + file_name.split("/")[-1],
+            Body=io.BytesIO(df.to_csv().encode("utf-8")),
+        )
         # with open(download_path, "wb") as f:
         #     f.write(obj["Body"].read())
 
@@ -106,11 +137,18 @@ def normalize_and_partition_raw_data():
 
     # run_this >> sleeping_task
 
-    download = PythonOperator(
-        task_id="download_raw_file",
-        python_callable=download_raw_file,
-        op_kwargs={"file_name": "production_lines/lineA/LineA_Stable_10K.csv"},
-    )
+    for file_name in [
+        "production_lines/lineA/LineA_Stable_10K.csv",
+        "production_lines/lineB/LineB_Flux.csv",
+        "production_lines/lineC/LineC_Turbulent.csv",
+        "production_lines/lineD/LineD_SpikeControl.csv",
+        "production_lines/lineE/LineE_SmoothRun.csv",
+    ]:
+        download = PythonOperator(
+            task_id=f"transform_{file_name.split('/')[-1].split('.')[0]}",
+            python_callable=download_raw_file,
+            op_kwargs={"file_name": file_name},
+        )
 
     download
 
