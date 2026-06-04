@@ -221,7 +221,7 @@ __marimo__/
 data/
 
 # Environment files
-.env.minio
+.env
 
 # Airflow
 dags/files/
