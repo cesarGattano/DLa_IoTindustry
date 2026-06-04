@@ -1,18 +1,22 @@
 # Data Lake: IoT for industry
 
-## Status
+## ℹ️ Status
 2026 Jun 02: Started (Simplon brief)
 
-## Authors
+---
+
+## 🧑🏻‍💻​ Authors
 Cesar Gattano
 
-## Details of the brief
+---
 
-### Context
+## 📃​ Details of the brief
 
-Vous êtes Data Engineer chez IndustrIA, une ESN spécialisée dans la valorisation des données industrielles. Votre client, un équipementier automobile, exploite 5 lignes de production instrumentées de capteurs (température, pression, temps de fonctionnement). Les données sont aujourd'hui stockées en vrac, sans structure ni gouvernance. La DSI (directeur des systèmes d'information) vous confie la mission de concevoir et déployer un data lake moderne pour centraliser, documenter et sécuriser l'ensemble de ces flux, en vue d'un futur projet de maintenance prédictive.
+### Contexte
 
-### Tasks
+Vous êtes Data Engineer chez IndustrIA, une ESN spécialisée dans la valorisation des données industrielles. Votre client, un équipementier automobile, exploite 5 lignes de production instrumentées de capteurs (température, pression, temps de fonctionnement). Les données sont aujourd'hui stockées en vrac, sans structure ni gouvernance. La DSI *[directeur des systèmes d'information]* vous confie la mission de concevoir et déployer un data lake moderne pour centraliser, documenter et sécuriser l'ensemble de ces flux, en vue d'un futur projet de maintenance prédictive.
+
+### Tâches
 
 * Concevoir l'architecture d'un data lake
 * Déployer l'infrastructure de stockage objet
@@ -23,16 +27,16 @@ Vous êtes Data Engineer chez IndustrIA, une ESN spécialisée dans la valorisat
 
 ### Data source
 
-* Synthetic Data from Industrial Sensor Monitoring — Polytechnic Institute of Porto / INESC TEC — Zenodo, avril 2025: https://zenodo.org/records/15277168
+* Données synthétiques: Industrial Sensor Monitoring — Polytechnic Institute of Porto / INESC TEC — Zenodo, avril 2025: https://zenodo.org/records/15277168
     * 5 fichiers CSV représentant 5 lignes de production aux comportements distincts :
         * Line A stable (10 000 enregistrements)
         * Line B à flux moyen
         * Line C turbulente
         * Line D avec pics
         * Line E variable. 
-* **Warning:** les schémas diffèrent légèrement d'une ligne à l'autre (casse des colonnes, présence ou absence du champ elapsed_time). Cette hétérogénéité est volontaire et constitue une difficulté centrale du brief.
+* **Avertissement:** les schémas diffèrent légèrement d'une ligne à l'autre (casse des colonnes, présence ou absence du champ elapsed_time). Cette hétérogénéité est volontaire et constitue une difficulté centrale du brief.
 
-### Vocabulary
+### Aide vocabulaire
 
 #### Bucket
 
@@ -54,28 +58,75 @@ Plusieurs noeuds forment un cluster. Grâce à la réplication automatique des d
 
 Principe de maintenance d'un système industrielle reposant sur des données de capteurs pour détecter des situations d'anomalies qui pourraient entraîner des dégâts. Elle se base sur l'analyse prédictive de ces données de capteurs.
 
-## Installation
+---
 
-* Lancer les conteneurs
+## 🛠️​ Mise en place
+
+### Création des fichiers environnements
+
+* Copier-coller le template du fichier environnement `.env` et adaptez-le à votre convenance:
+```bash
+cp .env.example .env
+```
+
+* Note: pour donner une valeur à AIRFLOW_UID
+```bash
+echo -e "AIRFLOW_UID=$(id -u)" >> .env
+```
+  
+
+### Création des répertoires git-ignorés
+
+```bash
+mkdir -p ./dags ./logs ./plugins ./config ./data
+echo -e "AIRFLOW_UID=$(id -u)" >> .env
+```
+
+
+
+
+### Lancer les conteneurs
+
+* `docker-compose.yaml`
 ```bash
 docker compose up -d
 ```
 
-* Attacher un script au conteneur minio-mc
-* Lancer le script setup.sh dans ce conteneur
+*Note: il est possible d'attacher le conteneur `minio-mc` pour accéder au CLI minio*
+
+### Mise en place des buckets dans le serveur minio
+
+* Dans un terminal attaché au conteneur `minio-mc`:
+  * Lancer le script `/scripts/setup.sh`
+    * Crée les buckets
+    * Crée les utilisateurs
+    * Crée les politiques et les attache aux utilisateurs
 ```bash
 chmod u+x scripts/setup.sh
 ./scripts/setup.sh
 ```
 
-## UI Interface
+### Téléchargement vers le serveur minio des fichiers sources
+* Télécharger localement les fichiers sources dans `./data/download`
+  * https://zenodo.org/records/15277168
+* Lancer le script `./src/upload_raw_files.py`
+```bash
+python ./src/upload_raw_files.py
+```
 
-Go to http://localhost:9001
+---
 
-You can connect as admin, data-engineer, or data-analyst
+## 💻​ UI Interface
 
+* Visitez http://localhost:9001
+* Connexions possibles:
+  * admin
+  * data-engineer
+  * data-analyst
 
-## Useful links
+---
+
+## 💡​ Useful links
 
 ### minIO
 
@@ -105,9 +156,15 @@ Note: minIO n'est plus maintenu dans sa version open-source. La communauté semb
 
 * https://blog.stephane-robert.info/docs/conteneurs/registres/quay-io/
 
-----
+### boto3
 
-## Logbook
+* https://docs.aws.amazon.com/boto3/latest/guide/s3-uploading-files.html
+* https://www.akabi.eu/how-python-developers-can-simulate-aws-s3-locally-with-minio/
+
+
+---
+
+## 📔​ Logbook
 
 ### Day 1
 * Download data from: https://zenodo.org/records/15277168
@@ -131,3 +188,8 @@ Note: minIO n'est plus maintenu dans sa version open-source. La communauté semb
 * Creation des buckets raw, staging, curated, archive
 * Creation des users data-engineer, data-analyst
 * Creation des policies pour ces users: `./minio/policies/*`
+* Upload des 5 fichiers csv dans un bucket S3: `./src/upload_raw_files.py`
+  - Create a python script with boto3: https://www.akabi.eu/how-python-developers-can-simulate-aws-s3-locally-with-minio/
+
+### Day 3
+* Vérification de l'intégrité des fichiers envoyés via hashlib.md5

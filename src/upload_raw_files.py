@@ -4,7 +4,7 @@ import os
 from botocore.exceptions import NoCredentialsError
 import hashlib
 
-dotenv.load_dotenv(".env.minio")
+dotenv.load_dotenv()
 BUCKET_NAME = "raw"
 
 # Set-up a session as data engineer
