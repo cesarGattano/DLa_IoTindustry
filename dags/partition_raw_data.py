@@ -143,9 +143,7 @@ def normalize_and_partition_raw_data():
 
         # Upload partitioned data back to MinIO
         for (year, month), group in combined_df.groupby(["year", "month"]):
-            partition_path = (
-                f"staged/year={year}/month={month}/staged_IoT_industry.parquet"
-            )
+            partition_path = f"year={year}/month={month}/staged_IoT_industry.parquet"
             s3.Bucket(BUCKET_NAME_STAGING).put_object(
                 Key=partition_path,
                 Body=io.BytesIO(group.to_parquet(index=True)),
