@@ -18,7 +18,7 @@ Key features:
 """
 
 import dotenv
-from airflow.sdk import dag, task
+from airflow.sdk import dag
 from boto3.session import Session
 import os
 from airflow.providers.standard.operators.python import PythonOperator
@@ -90,22 +90,31 @@ def normalize_and_partition_raw_data():
         # Download the file from MinIO as a dataframe
         obj = s3.Bucket(BUCKET_NAME_RAW).Object(file_name).get()
         df = pd.read_csv(io.StringIO(obj["Body"].read().decode("utf-8")))
+
         # Create a universal unique identifier column as the primary key
         df["uuid"] = [uuid.uuid4().hex for _ in range(len(df))]
         df.set_index("uuid", inplace=True)
+
         # Lower case the column names
         df.columns = [col.lower() for col in df.columns]
+
         # Convert timestamp column into datetime [s]
-        df["timestamp"] = pd.to_datetime(df["timestamp"], format="%Y-%m-%d %H:%M:%S")
+        df["timestamp"] = pd.to_datetime(
+            df["timestamp"], format="%Y-%m-%d %H:%M:%S"
+        ).astype("datetime64[s]")
+
         # Convert column label to isAnomaly (bool)
         df["isanomaly"] = df["label"].astype(bool)
         df.drop(columns=["label"], inplace=True)
+
         # Add column production_line (strEnum {A, B, C, D, E})
         production_line = ProductionLine(file_name.split("/")[1][-1])
         df["production_line"] = production_line
+
         # Add optional elapsed_time column if not present
         if "elapsed_time" not in df.columns:
             df["elapsed_time"] = pd.NA
+
         # Upload dataframe as temporary file to MinIO
         s3.Bucket(BUCKET_NAME_RAW).put_object(
             Key="tmp/"
@@ -114,8 +123,8 @@ def normalize_and_partition_raw_data():
             + ".parquet",
             Body=io.BytesIO(df.to_parquet(index=True)),
         )
-        # with open(download_path, "wb") as f:
-        #     f.write(obj["Body"].read())
+
+        return f"Processed raw file {file_name}"
 
     # Second task callable
     # --------------------
@@ -152,6 +161,8 @@ def normalize_and_partition_raw_data():
         # Clean up temporary files
         for file in transformed_files:
             s3.Object(BUCKET_NAME_RAW, file).delete()
+
+        return "Partition raw data by year and month"
 
     # Define the tasks in the DAG
     # ---------------------------
