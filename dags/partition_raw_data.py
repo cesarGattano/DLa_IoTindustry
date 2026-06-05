@@ -58,8 +58,11 @@ def normalize_and_partition_raw_data():
     4. upload the partitioned data back to the MinIO bucket staged
     """
 
+    # Set-up DAG environment
+    # ----------------------
     dotenv.load_dotenv()
-    BUCKET_NAME = os.environ["BUCKET_NAME_RAW"]
+    BUCKET_NAME_RAW = os.environ["BUCKET_NAME_RAW"]
+    BUCKET_NAME_STAGING = os.environ["BUCKET_NAME_STAGING"]
 
     # Set-up a session as data engineer
     data_engineer_session = Session(
@@ -70,7 +73,9 @@ def normalize_and_partition_raw_data():
     # Start the S3 client
     s3 = data_engineer_session.resource("s3", endpoint_url="http://minio:9000")
 
-    def download_raw_file(file_name: str):
+    # First task callable (parallelizable on file_name)
+    # -------------------------------------------------
+    def download_raw_file_and_transform(file_name: str):
         """
         Downloads a file from a specified bucket in MinIO.
 
@@ -83,10 +88,10 @@ def normalize_and_partition_raw_data():
         """
 
         # Download the file from MinIO as a dataframe
-        obj = s3.Bucket(BUCKET_NAME).Object(file_name).get()
+        obj = s3.Bucket(BUCKET_NAME_RAW).Object(file_name).get()
         df = pd.read_csv(io.StringIO(obj["Body"].read().decode("utf-8")))
         # Create a universal unique identifier column as the primary key
-        df["uuid"] = [uuid.uuid4() for _ in range(len(df))]
+        df["uuid"] = [uuid.uuid4().hex for _ in range(len(df))]
         df.set_index("uuid", inplace=True)
         # Lower case the column names
         df.columns = [col.lower() for col in df.columns]
@@ -102,40 +107,60 @@ def normalize_and_partition_raw_data():
         if "elapsed_time" not in df.columns:
             df["elapsed_time"] = pd.NA
         # Upload dataframe as temporary file to MinIO
-        s3.Bucket(BUCKET_NAME).put_object(
-            Key="tmp/" + "transformed_" + file_name.split("/")[-1],
-            Body=io.BytesIO(df.to_csv().encode("utf-8")),
+        s3.Bucket(BUCKET_NAME_RAW).put_object(
+            Key="tmp/"
+            + "transformed_"
+            + file_name.split("/")[-1].split(".")[0]
+            + ".parquet",
+            Body=io.BytesIO(df.to_parquet(index=True)),
         )
         # with open(download_path, "wb") as f:
         #     f.write(obj["Body"].read())
 
-    # def print_context(ds=None, **kwargs):
-    #     """Print the Airflow context and ds variable from the context."""
-    #     print("::group::All kwargs")
-    #     print(kwargs)
-    #     print("::endgroup::")
-    #     print("::group::Context variable ds")
-    #     print(ds)
-    #     print("::endgroup::")
-    #     return "Whatever you return gets printed in the logs"
+    # Second task callable
+    # --------------------
+    def union_raw_transformed_partition_and_stage():
+        """
+        This function reads the transformed files from the temporary location in MinIO,
+        concatenates them into a single DataFrame, partitions the data by year and month,
+        and uploads the partitioned data back to the MinIO bucket.
+        """
+        # List all transformed files in the temporary location
+        bucket = s3.Bucket(BUCKET_NAME_RAW)
+        transformed_files = [obj.key for obj in bucket.objects.filter(Prefix="tmp/")]
 
-    # run_this = PythonOperator(
-    #     task_id="print_the_context", python_callable=print_context
-    # )
+        # Read and concatenate all transformed files into a single DataFrame
+        df_list = []
+        for file in transformed_files:
+            obj = bucket.Object(file).get()
+            df = pd.read_parquet(io.BytesIO(obj["Body"].read()))
+            df_list.append(df)
+        combined_df = pd.concat(df_list)
 
-    # # Generate 5 sleeping tasks, sleeping from 0.0 to 0.4 seconds respectively
-    # def my_sleeping_function(random_base):
-    #     """This is a function that will run within the DAG execution"""
-    #     time.sleep(random_base)
+        # Partition the data by year and month
+        combined_df["year"] = combined_df["timestamp"].dt.year
+        combined_df["month"] = combined_df["timestamp"].dt.month
 
-    # for i in range(5):
-    #     sleeping_task = PythonOperator(
-    #         task_id=f"sleep_for_{i}",
-    #         python_callable=my_sleeping_function,
-    #         op_kwargs={"random_base": i / 10},
-    #     )
+        # Upload partitioned data back to MinIO
+        for (year, month), group in combined_df.groupby(["year", "month"]):
+            partition_path = (
+                f"staged/year={year}/month={month}/staged_IoT_industry.parquet"
+            )
+            s3.Bucket(BUCKET_NAME_STAGING).put_object(
+                Key=partition_path,
+                Body=io.BytesIO(group.to_parquet(index=True)),
+            )
 
-    # run_this >> sleeping_task
+        # Clean up temporary files
+        for file in transformed_files:
+            s3.Object(BUCKET_NAME_RAW, file).delete()
+
+    # Define the tasks in the DAG
+    # ---------------------------
+    union_partition_stage = PythonOperator(
+        task_id="partition_and_stage",
+        python_callable=union_raw_transformed_partition_and_stage,
+    )
 
     for file_name in [
         "production_lines/lineA/LineA_Stable_10K.csv",
@@ -144,13 +169,13 @@ def normalize_and_partition_raw_data():
         "production_lines/lineD/LineD_SpikeControl.csv",
         "production_lines/lineE/LineE_SmoothRun.csv",
     ]:
-        download = PythonOperator(
+        download_transform = PythonOperator(
             task_id=f"transform_{file_name.split('/')[-1].split('.')[0]}",
-            python_callable=download_raw_file,
+            python_callable=download_raw_file_and_transform,
             op_kwargs={"file_name": file_name},
         )
 
-    download
+        download_transform >> union_partition_stage
 
 
 normalize_and_partition_raw_data()
