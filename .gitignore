@@ -227,3 +227,6 @@ data/
 dags/files/
 config/
 logs/
+
+# spark
+jar/
