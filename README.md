@@ -114,6 +114,31 @@ chmod u+x scripts/setup.sh
 python ./src/upload_raw_files.py
 ```
 
+## 🔢​ Traitement des données
+
+Voir `./diagrams/DB_schema.svg`
+
+### DAG 1:
+
+1. Téléchargement des données brutes depuis le bucket `raw` sur le serveur minIO.
+2. Uniformisation des données:
+    * Création d'un champ `uuid` comme clé primaire pour la traçabilité des données au cours du traitement,
+    * Conversion du champ `timestamp` au format `datetime64[s]`,
+    * Renommage des colonnes (casse minuscule),
+    * Conversion du champ `label` en `isAnomaly`, type booléen, et
+    * Ajout d'un champ `production_line`, type `strEnum` (A, B, C, D, E).
+3. Partitionnement des tables par année puis par mois.
+4. Chargement des partitions dans le bucket `staging` sur le serveur minIO.
+
+### DAG 2:
+
+Sélection d'une partition via une année et un mois à traiter:
+1. Téléchargement des données traitées de la partition sélectionnée depuis le bucket `staging` sur le serveur minIO.
+2. Création d'une table de dimension temps associée à la partition sélectionnée.
+3. Mise à jour de la table de dimension ligne de production (unique).
+4. Création d'une table de faits associée à la partition sélectionnée.
+5. Chargement des partitions dans le bucket `curated` sur le serveur minIO
+
 ---
 
 ## 💻​ UI Interface
@@ -161,6 +186,9 @@ Note: minIO n'est plus maintenu dans sa version open-source. La communauté semb
 * https://docs.aws.amazon.com/boto3/latest/guide/s3-uploading-files.html
 * https://www.akabi.eu/how-python-developers-can-simulate-aws-s3-locally-with-minio/
 
+### PySpark
+
+* Configuration of Spark session for minIO: https://blog.stackademic.com/create-your-local-object-storage-with-minio-pyspark-and-delta-lake-48157309bb94
 
 ---
 
@@ -193,3 +221,38 @@ Note: minIO n'est plus maintenu dans sa version open-source. La communauté semb
 
 ### Day 3
 * Vérification de l'intégrité des fichiers envoyés via hashlib.md5
+* Mise en place des conteneurs airflow (repris du brief ReseauAzur)
+* Test de DAGs tutoriels
+* Mise en place du premier DAG raw -> staging
+
+### Day 4
+* Finalisation du DAG raw -> staging
+  * Tache 1 (parallèles)
+    * Transformation des données (colonnes lower case, timestamp en datetime, elapsedTime présent optionel, label -> isAnomaly (bool), ajout uuid et production_line)
+    * Sauvegarde temporaire en fichiers parquets
+  * Tache 2
+    * Union des 5 fichiers
+    * partition year=/month=
+    * Sauvegarde en fichiers parquets
+* Explorateur de la couche staging via pySpark: `.src/inspect_staging.ipynb`
+  * La configuration a demandé la prise en compte des JAR-files `./jar/hadoop-aws-3.4.2.jar` et `./jar/bundle-2.29.52.jar` pour exécuter lire les fichiers parquet sur le serveur minIO
+* Mise en place du second DAG staging -> curated
+  * Exécution mois-par-mois
+  * Tache 1
+    * Création d'une dimension temps à partir des timestamps
+    * partition year=/month= conservée
+    * Sauvegarde en fichier parquet
+  * Tache 2
+    * Mise à jour de la dimension production_line à partir des production_lines
+    * Fichier unique
+    * Sauvegarde en fichier parquer
+  * Tache 3
+    * Copie du fichier parquer
+    * partition yaer=/month= conservée
+    * Sauvegarde en fichier parquet
+
+### Day 5
+TODO: Regarder comment mettre en place des contraintes et si on peut les enregistrer dans le fichier parquet
+Exemple: optionnel ou non-nulle, strEnum
+TODO: vérifier les types de données pour la dimension temps. Au besoin modifier et/ou mettre à jour le DAG
+TODO: faire un notebook pour inspecter la couche curated et le modèle en étoile
