@@ -103,17 +103,67 @@ def normalize_and_partition_raw_data():
             df["timestamp"], format="%Y-%m-%d %H:%M:%S"
         ).astype("datetime64[s]")
 
-        # Convert column label to isAnomaly (bool)
-        df["isanomaly"] = df["label"].astype(bool)
-        df.drop(columns=["label"], inplace=True)
+        # Add constraint to ensure timestamp column contains unique values
+        if not df["timestamp"].is_unique:
+            raise ValueError(
+                f"Timestamp column contains duplicate values in file {file_name}"
+            )
 
         # Add column production_line (strEnum {A, B, C, D, E})
         production_line = ProductionLine(file_name.split("/")[1][-1])
         df["production_line"] = production_line
 
+        # Check that the production_line column is valid
+        if df["production_line"].isnull().any():
+            raise ValueError(
+                f"Production line column contains null values in file {file_name}"
+            )
+        if not df["production_line"].isin(ProductionLine.__members__.values()).all():
+            raise ValueError(
+                f"Invalid production line value in file {file_name}: {df['production_line'].unique()}"
+            )
+
+        # Add constraint to ensure temperature and pressure columns are valid
+        if df["temperature"].isnull().any():
+            raise ValueError(
+                f"Temperature column contains null values in file {file_name}"
+            )
+        if df["pressure"].isnull().any():
+            raise ValueError(
+                f"Pressure column contains null values in file {file_name}"
+            )
+        if (df["temperature"] < 0).any():
+            raise ValueError(
+                f"Temperature column contains negative values in file {file_name}"
+            )
+        if (df["pressure"] < 0).any():
+            raise ValueError(
+                f"Pressure column contains negative values in file {file_name}"
+            )
+
+        # Convert column label to isAnomaly (bool)
+        df["isanomaly"] = df["label"].astype(bool)
+        df.drop(columns=["label"], inplace=True)
+
+        # Add constraint to ensure that isAnomaly column is not null
+        if df["isanomaly"].isnull().any():
+            raise ValueError(
+                f"isAnomaly column contains null values in file {file_name}"
+            )
+
         # Add optional elapsed_time column if not present
         if "elapsed_time" not in df.columns:
             df["elapsed_time"] = pd.NA
+        else:
+            # Add constraint to ensure that elapsed_time is valid
+            if df["elapsed_time"].isnull().any():
+                raise ValueError(
+                    f"Elapsed time column contains null values in file {file_name}"
+                )
+            if (df["elapsed_time"] < 0).any():
+                raise ValueError(
+                    f"Elapsed time column contains negative values in file {file_name}"
+                )
 
         # Upload dataframe as temporary file to MinIO
         s3.Bucket(BUCKET_NAME_RAW).put_object(
