@@ -79,7 +79,6 @@ echo -e "AIRFLOW_UID=$(id -u)" >> .env
 
 ```bash
 mkdir -p ./dags ./logs ./plugins ./config ./data
-echo -e "AIRFLOW_UID=$(id -u)" >> .env
 ```
 
 
@@ -143,11 +142,91 @@ Sélection d'une partition via une année et un mois à traiter:
 
 ## 💻​ UI Interface
 
+### MinIO & Airflow
+
 * Visitez http://localhost:9001
-* Connexions possibles:
+* Connexions possibles (voir [./.env] file pour les mdp factices)
   * admin
   * data-engineer
   * data-analyst
+* Visitez http://localhost:8080
+* Connexion possible:
+  * airflow (mdp airflow)
+
+### OpenMetaData & Airflow
+
+* Visitez http://localhost:8585
+* Connexion possible 
+  * cesar.gattano@gmail.com (mdp réel Al**...)
+  * admin@open-metadata.org (mdp admin)
+* Visitez http://localhost:8081
+* Connexion possible:
+  * admin (mdp admin)
+
+---
+
+## Gouvernance via OpenMetaData
+
+1. Création du domaine Data-Lake-IoT-Industrial
+2. Création du sous-domaine Ingestion & Transformation des données
+3. Création du sous-domaine Analyse des données
+4. Création du sous-domaine Administration
+5. Création de l'équipe Data Engineering
+6. Création de l'équipe Data Analytics
+7. Création d'utilisateurs
+8. Création d'un service minio
+   
+### Création du domaine Data-Lake-IoT-Industrial
+![Screenshot application OpenMetaData: création d'un domaine](images/omd_domaine.png)
+
+*Left-1st-sidebar: Data Marketplace > Domaines > Ajouter un domaine > Remplir les champs*
+
+Notes:
+* Si un champ d'étiquettes, un glossaire et une équipe n'ont pas encore été créée, ils pourront être ajouté après coup
+
+### Création des sous-domaines *Ingestion & Transformation des données* et *Analyse des données*
+![Screenshot application OpenMetaDatra: création d'un sous-domaine](images/omd_sous-domaine.png)
+
+*Depuis la page du domaine*
+
+### Création des équipes *Data Engineering* et *Data Analytics*
+![Screenshot application OpenMetaData: création d'équipes](images/omd_equipes.png)
+
+*Left-1st-sidebar: Paramètres > Gestion des utilisateurs et des équipes > Équipes*
+
+Notes: 
+* Le premier niveau est l'organisation (une seule possible)
+
+### Création des utilisateurs
+![Screenshot application OpenMetaData: création des utilisateurs](images/omd_utilisateurs.png)
+
+*Left-1st-sidebar: Paramètres > Gestion des utilisateurs et des équipes > Utilisateurs*
+
+Notes:
+* Si les rôles et les parsonnages n'ont pas encore été crée, ils peuvent être ajoutés après coup.
+* Création d'administrateur possible
+
+
+
+### Création d'un champ d'étiquette
+![Screenshot application OpenMetaData: création d'un champ d'étiquette](images/omd_champ_etiquettes.png)
+
+Left-1st-sidebar: Gouverner > Classification > Left-2nd-sidebar: Ajouter une classification > Remplir les champs
+
+*Note: Si un domaine et une équipe n'ont pas encore été créée, ils pourront être ajouté après coup*
+
+
+### Création d'un service minIo
+![Screenshot application OpenMetaData: création d'un service de stockage](images/omd_service_stockage.png)
+
+Left-1st-sidebar: Paramètres > Services > Stockages > Ajouter un service
+
+* Type de service: S3
+* access key & secret key: Voir le [.env] file
+* Endpoint URL: http://minio:9000
+* Client URL: http://minio:9001
+
+
 
 ---
 
@@ -190,7 +269,16 @@ Note: minIO n'est plus maintenu dans sa version open-source. La communauté semb
 
 * Configuration of Spark session for minIO: https://blog.stackademic.com/create-your-local-object-storage-with-minio-pyspark-and-delta-lake-48157309bb94
 
+
+### OpenMetaData
+
+* https://docs.open-metadata.org/v1.12.x/quick-start/getting-started
 ---
+
+### Authentification IAM
+
+* https://blog.stephane-robert.info/docs/services/identite/fondamentaux/bases-iam/
+
 
 ## 📔​ Logbook
 
@@ -218,7 +306,7 @@ Note: minIO n'est plus maintenu dans sa version open-source. La communauté semb
 * Creation des policies pour ces users: `./minio/policies/*`
 * Upload des 5 fichiers csv dans un bucket S3: `./src/upload_raw_files.py`
   - Create a python script with boto3: https://www.akabi.eu/how-python-developers-can-simulate-aws-s3-locally-with-minio/
-
+ 
 ### Day 3
 * Vérification de l'intégrité des fichiers envoyés via hashlib.md5
 * Mise en place des conteneurs airflow (repris du brief ReseauAzur)
@@ -245,14 +333,36 @@ Note: minIO n'est plus maintenu dans sa version open-source. La communauté semb
   * Tache 2
     * Mise à jour de la dimension production_line à partir des production_lines
     * Fichier unique
-    * Sauvegarde en fichier parquer
+    * Sauvegarde en fichier parquet
   * Tache 3
     * Copie du fichier parquer
     * partition yaer=/month= conservée
     * Sauvegarde en fichier parquet
 
 ### Day 5
-TODO: Regarder comment mettre en place des contraintes et si on peut les enregistrer dans le fichier parquet
-Exemple: optionnel ou non-nulle, strEnum
-TODO: vérifier les types de données pour la dimension temps. Au besoin modifier et/ou mettre à jour le DAG
+* Add constraints 
+  * Task 1: in first DAG for each column
+    * Check unique columns
+    * Check non-null columns
+    * Check positive columns
+  * Task 2: search if constriants can be stored in parquet file
+    * No, constraints cannot be stored in parquet file
+    * Better to check validity just before storing data in parquet files
+  * Task 3: in second DAG, for dim_time
+    * Check non-null columns
+    * Checl positive columns
+    * Control types of each column for saving memory
+* Check file existence in bucket
+  * When getting object via boto3 get method, check for NoSuchKey error to report a comprehensive error log
+* Set-up openmetadata
+  * Task 1: Introduce to openmetadata
+    * Get started: https://docs.open-metadata.org/v1.13.x/quick-start
+    * Download the docker compose file and integrate it to the existing one
+  * Task 2: Solve conflict on port numbers with existing service
+  * Task 3: Connect to minio
+    * Connexion de l'admin atm
+    * Region: `us-east-1` (minIO ignore ce champ mais il est obligatoire pour openmetadata)
+    * Note: GetMetrics fail: semble normal avec minIO car basé sur une API AWS CloudWatch qui minIO ne reproduit pas.
+
+
 TODO: faire un notebook pour inspecter la couche curated et le modèle en étoile
