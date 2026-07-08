@@ -213,10 +213,18 @@ Notes:
 
 Left-1st-sidebar: Gouverner > Classification > Left-2nd-sidebar: Ajouter une classification > Remplir les champs
 
-*Note: Si un domaine et une équipe n'ont pas encore été créée, ils pourront être ajouté après coup*
+Notes:
+* Si un domaine et une équipe n'ont pas encore été créée, ils pourront être ajouté après coup
 
+### Création d'un glossaire
+![Screenshot application OpenMetaData: création d'un glossaire](images/omd_glossaire.png)
 
-### Création d'un service minIo
+Left-1st-sidebar: Gouverner > Glossaire > Left-2nd-sidebar: Ajouter un glossaire > Remplir les champs
+
+Notes:
+* Si un champ d'étiquettes n'est pas encore défini, les étiquettes pourront être ajoutées après coup
+
+### Création d'un service Storage S3 minIo
 ![Screenshot application OpenMetaData: création d'un service de stockage](images/omd_service_stockage.png)
 
 Left-1st-sidebar: Paramètres > Services > Stockages > Ajouter un service
@@ -226,7 +234,17 @@ Left-1st-sidebar: Paramètres > Services > Stockages > Ajouter un service
 * Endpoint URL: http://minio:9000
 * Client URL: http://minio:9001
 
+#### Création de manifest pour guider openmetadata dans l'extraction des métadonnées
 
+* Schéma JSON: https://github.com/open-metadata/OpenMetadata/blob/main/openmetadata-spec/src/main/resources/json/schema/metadataIngestion/storage/containerMetadataConfig.json
+
+* Exemple: https://docs.open-metadata.org/v1.12.x/connectors/storage
+
+* Voir: [openmetadata/manifests]
+
+#### Alternative: création d'un service database datalake en config S3
+
+Alternative suggérée par Harley et Jawad
 
 ---
 
@@ -273,12 +291,13 @@ Note: minIO n'est plus maintenu dans sa version open-source. La communauté semb
 ### OpenMetaData
 
 * https://docs.open-metadata.org/v1.12.x/quick-start/getting-started
----
+
 
 ### Authentification IAM
 
 * https://blog.stephane-robert.info/docs/services/identite/fondamentaux/bases-iam/
 
+---
 
 ## 📔​ Logbook
 
@@ -364,5 +383,22 @@ Note: minIO n'est plus maintenu dans sa version open-source. La communauté semb
     * Region: `us-east-1` (minIO ignore ce champ mais il est obligatoire pour openmetadata)
     * Note: GetMetrics fail: semble normal avec minIO car basé sur une API AWS CloudWatch qui minIO ne reproduit pas.
 
+# Day 6:
+* Creation of a context in openmetadata
+  * create domains
+  * create teams
+  * create users
+  * create a glossary
+* Creation of a service > storage > S3 to connect the Data Lake
+  * Alternative solution (Jawad/Harley): service > database > datalake > configS3
+  * Advantage, do not need the next step
+* Creation of data manifests for openmetadata for each bucket
+  * See [openmetadata/manifests], openmetadata.json files
+* Execute Metadata Agent in openmetadata to discover metadata in ingest them in OpenMetaData
+* Hand-writing for descriptions, owners, tiers, statement (Bronze-Silver-Gold)
+
+# Day 7
+
+TODO: Voir pour faire le lignage
 
 TODO: faire un notebook pour inspecter la couche curated et le modèle en étoile

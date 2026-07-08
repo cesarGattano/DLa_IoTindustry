@@ -1,0 +1,34 @@
+{
+    "entries": [
+        {
+            "dataPath": "production_lines/lineA",
+            "structureFormat": "csv",
+            "isPartitioned": false,
+            "containerName": "raw"
+        },
+        {
+            "dataPath": "production_lines/lineB",
+            "structureFormat": "csv",
+            "isPartitioned": false,
+            "containerName": "raw"
+        },
+        {
+            "dataPath": "production_lines/lineC",
+            "structureFormat": "csv",
+            "isPartitioned": false,
+            "containerName": "raw"
+        },
+        {
+            "dataPath": "production_lines/lineD",
+            "structureFormat": "csv",
+            "isPartitioned": false,
+            "containerName": "raw"
+        },
+        {
+            "dataPath": "production_lines/lineE",
+            "structureFormat": "csv",
+            "isPartitioned": false,
+            "containerName": "raw"
+        }
+    ]
+}

@@ -82,7 +82,7 @@ def model_staged_data_for_analytics():
             obj = (
                 s3.Bucket(BUCKET_NAME_STAGING)
                 .Object(
-                    f"year={ctx["params"]["year"]}/month={ctx["params"]["month"]}/staged_IoT_industry.parquet"
+                    f"production/year={ctx["params"]["year"]}/month={ctx["params"]["month"]}/staged_IoT_industry.parquet"
                 )
                 .get()
             )
@@ -158,7 +158,7 @@ def model_staged_data_for_analytics():
 
         # Upload to curated bucket
         s3.Bucket(BUCKET_NAME_CURATED).put_object(
-            Key=f"year={ctx["params"]["year"]}/month={ctx["params"]["month"]}/dim_time.parquet",
+            Key=f"production/dim/time/year={ctx["params"]["year"]}/month={ctx["params"]["month"]}/dim_time.parquet",
             Body=io.BytesIO(time_df.to_parquet(index=True)),
         )
 
@@ -178,7 +178,7 @@ def model_staged_data_for_analytics():
             obj = (
                 s3.Bucket(BUCKET_NAME_STAGING)
                 .Object(
-                    f"year={ctx["params"]["year"]}/month={ctx["params"]["month"]}/staged_IoT_industry.parquet"
+                    f"production/year={ctx["params"]["year"]}/month={ctx["params"]["month"]}/staged_IoT_industry.parquet"
                 )
                 .get()
             )
@@ -192,7 +192,7 @@ def model_staged_data_for_analytics():
         try:
             obj = (
                 s3.Bucket(BUCKET_NAME_CURATED)
-                .Object("dim_production_line.parquet")
+                .Object("production/dim/production_line/dim_production_line.parquet")
                 .get()
             )
             line_df_origin = pd.read_parquet(io.BytesIO(obj["Body"].read()))
@@ -211,7 +211,7 @@ def model_staged_data_for_analytics():
 
         # Upload to curated bucket
         s3.Bucket(BUCKET_NAME_CURATED).put_object(
-            Key=f"dim_production_line.parquet",
+            Key=f"production/dim/production_line/dim_production_line.parquet",
             Body=io.BytesIO(line_df.to_parquet(index=True)),
         )
 
@@ -231,7 +231,7 @@ def model_staged_data_for_analytics():
             obj = (
                 s3.Bucket(BUCKET_NAME_STAGING)
                 .Object(
-                    f"year={ctx["params"]["year"]}/month={ctx["params"]["month"]}/staged_IoT_industry.parquet"
+                    f"production/year={ctx["params"]["year"]}/month={ctx["params"]["month"]}/staged_IoT_industry.parquet"
                 )
                 .get()
             )
@@ -283,7 +283,7 @@ def model_staged_data_for_analytics():
 
         # Upload to curated bucket
         s3.Bucket(BUCKET_NAME_CURATED).put_object(
-            Key=f"year={ctx["params"]["year"]}/month={ctx["params"]["month"]}/fact_table.parquet",
+            Key=f"production/fact/year={ctx["params"]["year"]}/month={ctx["params"]["month"]}/fact_table.parquet",
             Body=io.BytesIO(df.to_parquet(index=True)),
         )
 
