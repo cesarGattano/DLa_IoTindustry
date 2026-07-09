@@ -174,7 +174,11 @@ Sélection d'une partition via une année et un mois à traiter:
 5. Création de l'équipe Data Engineering
 6. Création de l'équipe Data Analytics
 7. Création d'utilisateurs
-8. Création d'un service minio
+8. Création d'un service storage S3 minio
+9. Enregistrement des différentes informations (domaine, proprio, niveau, attestation, description)
+10. Création d'un service pipeline airflow
+11. Composition du lignage
+12. Création du produit de données Production
    
 ### Création du domaine Data-Lake-IoT-Industrial
 ![Screenshot application OpenMetaData: création d'un domaine](images/omd_domaine.png)
@@ -205,7 +209,6 @@ Notes:
 Notes:
 * Si les rôles et les parsonnages n'ont pas encore été crée, ils peuvent être ajoutés après coup.
 * Création d'administrateur possible
-
 
 
 ### Création d'un champ d'étiquette
@@ -246,6 +249,33 @@ Left-1st-sidebar: Paramètres > Services > Stockages > Ajouter un service
 
 Alternative suggérée par Harley et Jawad
 
+### Création d'un service pipeline airflow
+![Screenshot application OpenMetaData: création d'un service pipeline](images/omd_service_pipeline.png)
+
+Left-1st-sidebar: Paramètres > Services > Pipeline > Ajouter un service
+
+* Type de service: Airflow
+* host port: http://data-lake-iot-industry-airflow-apiserver-1:8080
+* username & password: airflow & airflow
+
+
+### Création du lignage
+![Screenshot application OpenMetaData: création d'un lignage](images/omd_lignage.png)
+
+Depuis la page d'un conteneur > onglet: Lignage
+
+
+### Création du produit de données Production
+
+*Left-1st-sidebar: Data Marketplace > Domaines > Ajouter un domaine > Remplir les champs*
+
+Notes:
+* Si un champ d'étiquettes, un glossaire et une équipe n'ont pas encore été créée, ils pourront être ajouté après coup
+
+---
+
+## Gouvernance via minIO
+
 ---
 
 ## 💡​ Useful links
@@ -257,6 +287,7 @@ Alternative suggérée par Harley et Jawad
 * https://blog.elest.io/rustfs-vs-seaweedfs-vs-garage-which-minio-alternative-should-you-pick/
 * About policies: https://oneuptime.com/blog/post/2026-01-27-minio-bucket-policies/view
 * About policies for anonymous request: https://docs.min.io/aistor/reference/cli/mc-anonymous/
+* About object lifecycle management: https://docs.min.io/aistor/administration/object-lifecycle-management/
 
 
 Note: minIO n'est plus maintenu dans sa version open-source. La communauté semble même aller jusqu'à dire que certaines fonctionnalités essentielles ont été supprimées volontairement et que la dernière version ne serait pas celle qui a le plus de valeur.
@@ -291,6 +322,10 @@ Note: minIO n'est plus maintenu dans sa version open-source. La communauté semb
 ### OpenMetaData
 
 * https://docs.open-metadata.org/v1.12.x/quick-start/getting-started
+
+#### Domaines et data products
+
+* https://docs.open-metadata.org/v1.12.x/how-to-guides/data-governance/domains-&-data-products
 
 
 ### Authentification IAM
