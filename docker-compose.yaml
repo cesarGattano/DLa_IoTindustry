@@ -240,6 +240,7 @@ services:
       - "8080:8080"
     networks:
       - airflow-network
+      - app_net
     healthcheck:
       test: ["CMD", "curl", "--fail", "http://localhost:8080/api/v2/version"]
       interval: 30s
