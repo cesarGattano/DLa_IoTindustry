@@ -159,6 +159,7 @@ services:
     volumes:
       - ./scripts/minio_setup.sh:/scripts/setup.sh
       - ./minio/policies:/policies
+      - ./minio/lifecycles:/lifecycles
 
   # - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
   # Conteneur pour la base de données PostgreSQL utilisée par Airflow pour stocker les métadonnées et les résultats des tâches.

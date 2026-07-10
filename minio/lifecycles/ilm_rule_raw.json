@@ -1,0 +1,14 @@
+{
+    "Rules": [
+        {
+            "ID": "delete_raw_after_180_days",
+            "Status": "Enabled",
+            "Filter": {
+                "Prefix": "production_lines/"
+            },
+            "Expiration": {
+                "Days": 180
+            }
+        }
+    ]
+}
