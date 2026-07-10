@@ -1,0 +1,14 @@
+{
+    "Rules": [
+        {
+            "ID": "delete_archive_after_180_days",
+            "Status": "Enabled",
+            "Filter": {
+                "Prefix": "production/"
+            },
+            "Expiration": {
+                "Days": 1095
+            }
+        }
+    ]
+}

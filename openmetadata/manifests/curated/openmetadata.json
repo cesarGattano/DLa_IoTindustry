@@ -1,0 +1,46 @@
+{
+    "entries": [
+        {
+            "dataPath": "production/dim/time",
+            "structureFormat": "parquet",
+            "isPartitioned": true,
+            "containerName": "curated",
+            "partitionColumns": [
+                {
+                    "name": "year",
+                    "dataType": "DATE",
+                    "dataTypeDisplay": "date (year)"
+                },
+                {
+                    "name": "month",
+                    "dataType": "DATE",
+                    "dataTypeDisplay": "date (month)"
+                }
+            ]
+        },
+        {
+            "dataPath": "production/dim/production_line",
+            "structureFormat": "parquet",
+            "isPartitioned": false,
+            "containerName": "curated"
+        },
+        {
+            "dataPath": "production/fact",
+            "structureFormat": "parquet",
+            "isPartitioned": true,
+            "containerName": "curated",
+            "partitionColumns": [
+                {
+                    "name": "year",
+                    "dataType": "DATE",
+                    "dataTypeDisplay": "date (year)"
+                },
+                {
+                    "name": "month",
+                    "dataType": "DATE",
+                    "dataTypeDisplay": "date (month)"
+                }
+            ]
+        }
+    ]
+}

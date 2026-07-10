@@ -1,0 +1,392 @@
+\documentclass[11pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{geometry}
+\geometry{
+    a4paper,
+    left=2.5cm,
+    right=2.5cm,
+    top=2.5cm,
+    bottom=2.5cm
+}
+\usepackage{times}
+\renewcommand{\familydefault}{\sfdefault}
+
+\usepackage[svgnames]{xcolor}
+\usepackage{graphicx}
+\usepackage{listings}
+
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{backcolour},   
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    prebreak=\raisebox{0ex}[0ex][0ex]{\dots},
+    breakatwhitespace=true,         
+    breaklines=true,                 
+    captionpos=b,                    
+    keepspaces=true,                 
+    numbers=left,                    
+    numbersep=5pt,                  
+    showspaces=false,                
+    showstringspaces=false,
+    showtabs=false,                  
+    tabsize=2
+}
+
+\lstset{style=mystyle}
+
+
+\newcommand{\ia}[1]{\textcolor{MidnightBlue}{#1}}
+\newcommand{\techno}[1]{\texttt{\textcolor{Sienna}{#1}}}
+\newcommand{\minio}{\techno{MinIO}}
+\newcommand{\docker}{\techno{Docker}}
+\newcommand{\openmetadata}{\techno{OpenMetadata}}
+\newcommand{\airflow}{\techno{Airflow}}
+\newcommand{\boto}{\techno{Boto3}}
+
+\newcommand{\fichier}[1]{\colorbox{LightGrey}{\texttt{\textcolor{FireBrick}{#1}}}}
+\newcommand{\bucket}[1]{\colorbox{LightGrey}{\texttt{\textcolor{DodgerBlue}{#1}}}}
+\newcommand{\role}[1]{\colorbox{LightGrey}{\texttt{\textcolor{ForestGreen}{#1}}}}
+
+
+
+
+\begin{document}
+
+\title{Data Lake IoT Industrial}
+\author{Gattano César}
+\maketitle
+
+\section*{Avant-propos}
+
+Ce rapport a été rédigé en usant de l'intelligence artificielle.
+Par soucis de transparence, les parties purement rédigées par l'IA sont
+signalées via une couleur de police bleu sombre.
+L'auteur certifie que l'ensemble du contenu générée par l'IA a été revu et validé par ses
+soins.
+
+Voici un exemple: \ia{Je suis un assistant IA conçu pour vous aider dans la rédaction
+    de votre rapport.
+    Je génère du texte structuré et cohérent, que vous pouvez ensuite affiner.
+    Mon rôle est de vous fournir un cadre de travail, tout en vous laissant le contrôle final.
+    Ensemble, nous pouvons créer un document clair et professionnel.
+}
+
+En outre, l'auteur indique que l'IA générative a également été utilisée en
+auto-complétion durant la rédaction de ce rapport. Cette fonctionnalité ayant
+été utilisée tout au long du rapport, aucun indicateur n'a été mis en place
+pour souligner cet aspect, si ce n'est cette déclaration.
+
+\tableofcontents
+
+\pagebreak
+
+\section{Introduction}
+
+Les objectifs de ce projet sont la conception d'un data lake, son déploiement dans des
+buckets S3 grâce à la solution \minio, la transformation des données via des
+pipelines \airflow, l'implémentation d'un catalogue de données avec \openmetadata\
+et la gouvernance des données partagées entre les fonctionnalités \minio\ et \openmetadata.
+
+Les données originales sont issues de plusieurs lignes de production.
+Elles sont dispersées et hétérogènes.
+La mise en place du datalake permettra de centraliser l'ensemble des données dans
+une plateforme unique.
+Cette organisation structurée des données facilitera leur découverte, leur traçabilité,
+leur sécurisation et leur réutilisation par les différentes parties prenantes au sein
+d'une organisation.
+
+Ce rapport retrace les différentes étapes de mon travail.
+
+\section{Mise en place}
+
+La mise en place de l'espace de travail est décrite dans le fichier \fichier{README.md} du dépôt GitHub.
+Dans ce rapport nous ne ferons qu'une description succincte des différentes composantes de l'environnement.
+
+\subsection{Variables d'environnement}
+
+Un fichier \fichier{.env} est utilisé pour stocker les variables d'environnement,
+permettant la centralisation des informations de configuration, et en particulier
+la protection des informations secrètes (telles que les mots de passe).
+
+\subsection{Docker compose}
+
+\ia{Docker Compose est un outil permettant de définir et de gérer des applications
+    multi-conteneurs en utilisant un fichier YAML.
+    Il simplifie le déploiement et la configuration des services, facilitant ainsi la création d'environnements reproductibles.
+}
+
+Le \docker compose utilisé déploie différentes composantes pour ce projet dédié à
+différentes tâches:
+\begin{itemize}
+    \item \minio\ pour le stockage des données dans un data lake S3 (2 conteneurs: serveur web
+          et serveur CLI)
+    \item \airflow\ pour l'orchestration des pipelines de d'ingestion et de
+          transformation de données (7 conteneurs: serveur web, processeur DAG, planificateur,
+          déclencheur, travailleur, initialisateur, base de données)
+    \item \openmetadata\ pour la gestion du catalogue de données (5 conteneurs: serveur web,
+          ingestion, elasticsearch, base de données)
+\end{itemize}
+
+\subsection{MinIO}
+
+\ia{MinIO est un stockage objet compatible S3 open-source, optimisé pour les environnements
+    cloud et on-premise. Il offre une alternative légère à AWS S3, avec une API compatible
+    et une gestion simplifiée des données.}
+
+La solution \minio\ vient avec un catalogue de commandes
+utilisables via une interface en ligne de commande (CLI). Un fichier \fichier{minio\_setup.sh}
+regroupe l'ensemble des commandes de configuration de l'environnement \minio\ permettant
+la reproduction de l'environnement de stockage. Ces instructions couvrent:
+\begin{itemize}
+    \item La création des buckets \bucket{raw}, \bucket{staging}, \bucket{curated} et
+          \bucket{archive},
+    \item La création des utilisateurs \role{data\_engineer} et \role{data\_analyst},
+    \item L'application des politiques d'accès aux buckets pour chaque utilisateur,
+    \item L'application des règles de cycle de vie des objets dans les buckets.
+\end{itemize}
+
+Les différents buckets peuvent être explorés via l'interface utilisateur
+(voir section \ref{sec:ui}).
+
+\section{Ingestion et transformation des données}
+
+\begin{figure}[p]
+    \centering
+    \includegraphics[width=\textwidth]{../diagrams/DB_schema.drawio.png}
+    \caption{Diagramme du schéma de base de données}
+    \label{fig:db_schema}
+\end{figure}
+
+La façon dont les données sont ingérées puis transformées est illustrée par le diagramme
+en figure \ref{fig:db_schema}. Ce diagramme représente le parcourt des données entre les
+quatres buckets dans le data lake \minio.
+
+\subsection{Boto3}
+
+\ia{Boto3 est une bibliothèque Python qui a été utilisé dans ce projet
+    pour interagir avec les services AWS, notamment S3, via une API simple
+    et intuitive. Elle permet de gérer les objets,
+    les buckets, les politiques d'accès et les règles de cycle de vie,
+    facilitant ainsi l'intégration avec des solutions comme \minio, qui
+    est compatible S3.}
+
+\subsection{Airflow}
+
+\ia{Airflow gère les pipelines de données avec des DAGs (Directed Acyclic Graphs),
+    orchestrant l'ingestion et la transformation des données entre les buckets \minio.
+    Les tâches sont définies dans des fichiers Python, permettant une exécution automatisée
+    et une surveillance en temps réel.}
+
+Deux pipelines \airflow\ ont été mis en place pour gérer l'ingestion et la transformation
+des données.
+\begin{itemize}
+    \item Entre le bucket \bucket{raw} et le bucket \bucket{staging},
+          un pipeline d'ingestion et de transformation est chargé de récupérer les données brutes
+          éparpillées dans des fichiers csv, de les normaliser et de les valider
+          via différentes contraintes, puis de les regrouper en un dataset unique,
+          partionnée suivant l'année et le mois des horodatages des mesures, stockée
+          dans le bucket \bucket{staging}.
+
+          Le pipeline d'ingestion est défini dans le fichier \fichier{dags/partition\_raw\_data.py}.
+    \item Entre le bucket \bucket{staging} et le bucket \bucket{curated},
+          un pipeline de transformation est chargé de récupérer les données
+          normalisée, et de les modéliser suivant un schéma en étoile avec
+          deux tables de dimension (temps et ligne de production) et une
+          table de faits. La table de dimension temporelle et la table de
+          fait sont toutes deux partionnées suivant l'année et le mois.
+          L'ensemble des données transformées est ensuite stocké dans
+          le bucket \bucket{curated}.
+
+          Le pipeline de transformation est défini dans le fichier \fichier{dags/model\_staged\_data.py}.
+\end{itemize}
+
+Les pipelines ne sont pas programmées, ils sont actuellement exécutés manuellement
+via l'interface utilisateur (voir section \ref{sec:ui}).
+
+\subsection{Interface utilisateur} \label{sec:ui}
+
+Lorsque les conteneurs sont lancés via le \docker compose, et que l'environnement
+a été correctement mis en place (suivre les indications du \fichier{README.md}),
+les serveurs web \minio et \airflow\ sont accessibles via un navigateur web
+aux adresses suivantes:
+\begin{itemize}
+    \item \minio: \texttt{http://localhost:9001}
+
+          Cette dernière est accessible via 3 comptes utilisateurs, dont les accès
+          sont différents suivant les politiques d'accès appliquées aux buckets:
+          \begin{itemize}
+              \item \role{admin}: tous accès autorisés
+              \item \role{data\_engineer}: accès étendue sur les 3 buckets
+                    \bucket{raw}, \bucket{staging} et \bucket{curated}, accès limitée au
+                    bucket \bucket{archive}
+              \item \role{data\_analyst}: accès limitée aux bucket \bucket{curated}
+                    et \bucket{archive}
+          \end{itemize}
+    \item \airflow: \texttt{http://localhost:8080}
+
+          Cette dernière est accessible via un compte utilisateur unique \role{airflow}.
+\end{itemize}
+
+\section{Gouvernance, sécurité et contrôle d'accès}
+
+La mise en place des règles de gouvernance, de contrôle d'accès et de sécurité
+est également décrite dans le fichier \fichier{README.md} du dépôt GitHub.
+
+\subsection{MinIO}
+
+Le script \fichier{minio\_setup.sh} contient les commandes pour configurer
+es politiques d'accès et les règles de cycle de vie des objets dans les
+buckets.
+
+\subsubsection{Politique d'accès}
+
+Les politiques d'accès sous \minio\ sont définis via des fichiers JSON. Ils
+peuvent être créés et attachés à un utilisateur en ligne de commande \minio\
+comme suit, en prenant l'exemple d'un utilisateur data engineer :
+\begin{lstlisting}[language=bash]
+mc admin policy create local data-engineer-policy policies/DataEngineerReadWrite.json
+mc admin policy attach local data-engineer-policy --user data-engineer
+\end{lstlisting}
+
+Voici un exemple de politique d'accès écriture-lecture sur les buckets \bucket{raw}, \bucket{staging} et \bucket{curated}:
+\begin{lstlisting}[language=Python]
+{
+    "Sid": "DataEngineerReadWrite",
+    "Effect": "Allow",
+    "Principal": {
+        "AWS": [
+            "data-engineer"
+        ]
+    },
+    "Action": [
+        "s3:GetObject",
+        "s3:GetObjectVersion",
+        "s3:PutObject",
+        "s3:DeleteObject",
+        "s3:DeleteObjectVersion"
+    ],
+    "Resource": [
+        "arn:aws:s3:::raw/*",
+        "arn:aws:s3:::staging/*",
+        "arn:aws:s3:::curated/*"
+    ]
+}
+\end{lstlisting}
+
+\subsubsection{Cycle de vie des objets}
+
+Les règles de cycle de vie des objets dans les buckets sont appliquées
+grâce à des commandes \minio. À l'heure actuelle, je suis en train de
+les découvrir.
+
+\subsection{OpenMetaData}
+
+\ia{\openmetadata\ est un outil open-source pour la gouvernance des données,
+    permettant de cataloguer, documenter et sécuriser les métadonnées. Il offre
+    une interface utilisateur pour gérer les données et leurs relations,
+    facilitant la traçabilité et la conformité.}
+
+Plusieurs fonctionnalités d'\openmetadata\ ont été utilisées dans le cadre
+de ce projet. Elles sont listées exhaustivement et présentées plus en détails
+dans le fichier \fichier{README.md}.
+
+\subsubsection{Domaine \& sous-domaines}
+
+\ia{Un domaine (ou sous-domaine) dans \openmetadata\ est un espace
+    logique de ressources selon un contexte métier, organisé pour faciliter
+    la gouvernance et la découverte.} Un domaine unique pour le projet a été créé
+pour y associer l'ensemble des ressources crées. Des
+sous-domaines ont été explorés, \texttt{Ingestion \& Transformation des données} et
+\texttt{Analyse des données}, mais inutilisés au final.
+
+\subsubsection{Équipes \& Utilisateurs}
+
+En plus de la gestion des utilisateurs, \openmetadata\ offre également la
+possibilité de les rassembler en équipes. Les utilisateurs et les équipes
+peuvent en particulier être déclarés propriétaire des actifs de données ou
+autres ressources. Deux équipes, \texttt{Data Engineering} et
+\texttt{Data Analytics} ont été créées, chacun comprenant 3 utilisateurs.
+
+\subsubsection{Champ d'étiquettes \& glossaire}
+
+\ia{Un champ d'étiquettes dans \openmetadata\ est un ensemble de catégories
+    ou de tags utilisés pour classer et organiser les ressources,
+    facilitant ainsi leur recherche. Un glossaire dans \openmetadata est destiné
+    à centraliser les termes métiers et techniques utilisés.} Ces deux
+fonctionnalités ont été testées mais peu utilisées finalement.
+
+\subsubsection{Services}
+
+\ia{Un service dans \openmetadata\ est une ressource qui représente une
+    instance d'un système (comme \minio\ ou \airflow) et permet de gérer ses
+    métadonnées, ses connexions et ses actifs associés.} Deux services
+différents ont été mis en place permettant le déploiement de processus
+d'ingestion automatique des métadonnées dans \openmetadata. Les détails
+de configuration sont indiqués dans le fichier \fichier{README.md}.
+
+\paragraph*{Un service storage S3 pour connecter \minio} et récupérer tous les
+objets présents dans les buckets. Sans indication, ce service est limité à
+la découverte des buckets. Pour pénétrer ces derniers, un manifeste a été
+établi pour chacun d'eux afin de désigner à \openmetadata\ quels objets il
+doit recensé.
+
+Voici l'exemple du manifeste pour le bucket \bucket{staging}:
+\begin{lstlisting}[language=Python]
+{
+    "entries": [
+        {
+            "dataPath": "production",
+            "structureFormat": "parquet",
+            "isPartitioned": true,
+            "containerName": "staging",
+            "partitionColumns": [
+                {
+                    "name": "year",
+                    "dataType": "DATE",
+                    "dataTypeDisplay": "date (year)"
+                },
+                {
+                    "name": "month",
+                    "dataType": "DATE",
+                    "dataTypeDisplay": "date (month)"
+                }
+            ]
+        }
+    ]
+}
+\end{lstlisting}
+
+\paragraph*{Un service pipeline \airflow} a été crée pour récupérer les DAG
+d'ingestion et de transformation des données afin de les cataloguer comme
+actifs dans \openmetadata.
+
+\subsubsection{Produit de données}
+
+\ia{Un produit de données dans \openmetadata\ est un ensemble de ressources
+    (données, pipelines, services) organisées pour répondre à un besoin métier
+    spécifique, permettant une gouvernance unifiée et une traçabilité des actifs.}
+Le produit de données vaut pour l'approche données ce que le domaine reflète
+pour l'approche métier. Dans ce projet, un produit de données unique
+\texttt{Production} a été crée pour regrouper l'ensemble des ressources.
+
+\section{Conclusion}
+
+Ce projet a permis l'exploration de la mise en place d'un data lake en local
+et d'une chaine de traitement automatique des données grâce à des outils
+open-source gratuit, l'administration de ce data lake ainsi que la mise
+en place de règle de gouvernance et de sécurité des données qu'il contient.
+Chaque technologie utilisée propose de nombreuses autres fonctionnalités
+qui mériteraient d'être découvertes sur un projet plus long.
+
+\end{document}

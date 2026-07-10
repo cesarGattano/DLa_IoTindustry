@@ -230,3 +230,10 @@ logs/
 
 # spark
 jar/
+
+# Latex
+*.aux
+*.fdb_latexmk
+*.fls
+*.synctex.gz
+*.toc

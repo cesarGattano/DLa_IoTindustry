@@ -1,0 +1,22 @@
+{
+    "entries": [
+        {
+            "dataPath": "production",
+            "structureFormat": "parquet",
+            "isPartitioned": true,
+            "containerName": "staging",
+            "partitionColumns": [
+                {
+                    "name": "year",
+                    "dataType": "DATE",
+                    "dataTypeDisplay": "date (year)"
+                },
+                {
+                    "name": "month",
+                    "dataType": "DATE",
+                    "dataTypeDisplay": "date (month)"
+                }
+            ]
+        }
+    ]
+}
