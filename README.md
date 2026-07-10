@@ -1,7 +1,8 @@
 # Data Lake: IoT for industry
 
 ## ℹ️ Status
-2026 Jun 02: Started (Simplon brief)
+* 2026 Jun 02: Started (Simplon brief: 1st week)
+* 2026 Jul 07: Continued (Simplon brief: last week)
 
 ---
 
@@ -36,7 +37,7 @@ Vous êtes Data Engineer chez IndustrIA, une ESN spécialisée dans la valorisat
         * Line E variable. 
 * **Avertissement:** les schémas diffèrent légèrement d'une ligne à l'autre (casse des colonnes, présence ou absence du champ elapsed_time). Cette hétérogénéité est volontaire et constitue une difficulté centrale du brief.
 
-### Aide vocabulaire
+### Vocabulaire
 
 #### Bucket
 
@@ -62,7 +63,10 @@ Principe de maintenance d'un système industrielle reposant sur des données de 
 
 ## 🛠️​ Mise en place
 
-### Création des fichiers environnements
+Après avoir cloner le repo, veuillez suivre les étapes suivantes pour
+mettre en place un environnement de travail fonctionnel.
+
+### 1️⃣ Création des fichiers environnements
 
 * Copier-coller le template du fichier environnement `.env` et adaptez-le à votre convenance:
 ```bash
@@ -75,49 +79,58 @@ echo -e "AIRFLOW_UID=$(id -u)" >> .env
 ```
   
 
-### Création des répertoires git-ignorés
+### 2️⃣ Création des répertoires manquants
+
+Certains répertoires sont ignorés par git, il est nécessaire de les créer
+manuellement:
 
 ```bash
 mkdir -p ./dags ./logs ./plugins ./config ./data
 ```
 
 
+### 3️⃣ Création des conteneurs docker
 
-
-### Lancer les conteneurs
+L'environnement est divisé en différentes parties isolées communiquant a travers des réseaux et stockant des données de façon pérenne sur des volumes. Tout est mis en place grâce à l'éxecution des instructions du docker compose :
 
 * `docker-compose.yaml`
 ```bash
 docker compose up -d
 ```
 
-*Note: il est possible d'attacher le conteneur `minio-mc` pour accéder au CLI minio*
+*Note: il est possible d'attacher un terminal au conteneur `minio-mc` pour accéder au CLI minio et communiquer avec le data lake et l'administrer*
 
-### Mise en place des buckets dans le serveur minio
+### 4️⃣ Création et administration du data lake sur le serveur minio
 
 * Dans un terminal attaché au conteneur `minio-mc`:
-  * Lancer le script `/scripts/setup.sh`
-    * Crée les buckets
-    * Crée les utilisateurs
-    * Crée les politiques et les attache aux utilisateurs
+  * Lancer le script `/scripts/setup.sh` pour:
+    * Créer les buckets
+    * Créer les utilisateurs
+    * Créer les politiques de contrôle d'accès et les attacher aux utilisateurs
+    * Mettre en place les règles de cycle de vie sur les buckets
 ```bash
 chmod u+x scripts/setup.sh
 ./scripts/setup.sh
 ```
 
-### Téléchargement vers le serveur minio des fichiers sources
+### 5️⃣ Téléchargement vers le serveur minio des fichiers sources
 * Télécharger localement les fichiers sources dans `./data/download`
   * https://zenodo.org/records/15277168
-* Lancer le script `./src/upload_raw_files.py`
+* Lancer le script python `./src/upload_raw_files.py`
 ```bash
 python ./src/upload_raw_files.py
 ```
 
+---
+
+
 ## 🔢​ Traitement des données
 
-Voir `./diagrams/DB_schema.svg`
+Le traitement des données est illustré dans le diagramme `./diagrams/DB_schema.svg`
 
-### DAG 1:
+Des pipelines airflow permettent la transformation des données entre les différents buckets. L'éxecution de ces pipelines se fait manuellement à partir de l'interface web airflow (voir partie interface utilisateur pour les détails de connexion)
+
+### DAG 1: `./dags/partition_raw_data.py`
 
 1. Téléchargement des données brutes depuis le bucket `raw` sur le serveur minIO.
 2. Uniformisation des données:
@@ -129,7 +142,7 @@ Voir `./diagrams/DB_schema.svg`
 3. Partitionnement des tables par année puis par mois.
 4. Chargement des partitions dans le bucket `staging` sur le serveur minIO.
 
-### DAG 2:
+### DAG 2: `./dags/model_staged_data.py`
 
 Sélection d'une partition via une année et un mois à traiter:
 1. Téléchargement des données traitées de la partition sélectionnée depuis le bucket `staging` sur le serveur minIO.
@@ -138,35 +151,71 @@ Sélection d'une partition via une année et un mois à traiter:
 4. Création d'une table de faits associée à la partition sélectionnée.
 5. Chargement des partitions dans le bucket `curated` sur le serveur minIO
 
----
+### DAG 3: `./dags/archive_curated_data.py`
 
-## 💻​ UI Interface
+*Note: ce DAG existe car la documentation minIO n'a pas révélé de commande simple permettant d'archiver des objets d'un bucket vers un
+autre sur le même cluster minIO. L'utilisation de airflow s'est révélé
+être la méthode la plus simple.*
 
-### MinIO & Airflow
-
-* Visitez http://localhost:9001
-* Connexions possibles (voir [./.env] file pour les mdp factices)
-  * admin
-  * data-engineer
-  * data-analyst
-* Visitez http://localhost:8080
-* Connexion possible:
-  * airflow (mdp airflow)
-
-### OpenMetaData & Airflow
-
-* Visitez http://localhost:8585
-* Connexion possible 
-  * cesar.gattano@gmail.com (mdp réel Al**...)
-  * admin@open-metadata.org (mdp admin)
-* Visitez http://localhost:8081
-* Connexion possible:
-  * admin (mdp admin)
+1. Récupération de la dernière partition year=.../month=... de la table de dimension temps depuis le bucket curated pour la copier dans le bucket archive
+2. Fusion des tables de dimension ligne de production entre les buckets curated et archive pour mettre à jour la version sur le bucket archive
+3. Récupération de la dernière partition year=.../month=... de la table des faits depuis le bucket curated pour la copier dans le bucket archive
 
 ---
 
-## Gouvernance via OpenMetaData
+## 🔏 Gouvernance & sécurité
 
+La gouvernance et la sécurité du data lake se fait à travers deux outils:
+* minIO pour l'administration du data lake
+* OpenMetaData pour la gouvernance sur la base de la collecte des métadonnées
+
+### ⚙️ Gouvernance & sécurité avec minIO
+
+#### 🛑 Politiques de contrôle d'accès
+
+Les politiques de contrôle d'accès sont définis pour des utilisateurs.
+Les utilisateurs et les politiques d'accès ont été ajoutés durant la mise en place via le script `./scripts/minio_setup.sh`, de même que l'attachement de ces politiques aux utilisateurs.
+
+Les fichiers de configuration des politiques de contrôle d'accès sont disponibles dans `./minio/policies`. Les politiques de contrôle d'accès sont importés dans le cluster minio comme suit:
+```bash
+mc admin policy create local anonymous-read-only-policy policies/AnonymousReadOnly.json
+```
+
+Ils sont ensuite associés aux utilisateurs comme suit:
+```bash
+mc admin policy attach local data-analyst-policy --user data-analyst
+```
+
+Voir `./scripts/minio_setup.sh` pour plus de détails.
+
+
+#### 🗑️ Cycle de vie des objets: suppression
+
+Les règles de cycle de vie des objets sont associés aux buckets. Ils sont appliqués durant la mise en place par le script `./scripts/minio_setup.sh`.
+
+Les fichiers de configuration des cycle de vie sont regroupés dans le dossier `./minio/lifecycles`. Ils sont importés dans le cluster minio comme suit :
+```bash
+mc ilm rule import local/raw < lifecycles/ilm_rule_raw.json
+```
+Seules des règles de suppression après X jours ont été explorés.
+
+Voir `./scripts/minio_setup.sh` pour plus de détails.
+
+
+#### 🗃️ Cycle de vie des objets: archivage
+
+En général l'archivage se fait vers une base de données moins coûteuses en hébergement. Ainsi, le scénario d'avoir
+un bucket archive sur le même cluster n'a pas de sens ici. Pour que cela soit conforme à un besoin réel, il faudrait que le bucket
+archive soit herbergé sur un autre data lake et que celui-ci soit déclaré comme Tier pour minio. (Voir dans ce cas la documentation de la commande `mc ilm tier`)
+
+Le temps manquant, cette partie a été remplacé par de la mirgation de bucket, plutôt que de l'archivage.
+
+
+### Gouvernance & Sécurité via OpenMetaData
+
+OpenMetaData permet de collecter les métadonnées des différentes ressources du projet. Sur la base de ce catalogue de métadonnées, une gouvernance peut-être établis dans un contexte d'entreprise.
+
+Voici les différentes fonctionnalités de OpenMetaData qui ont été explorées :
 1. Création du domaine Data-Lake-IoT-Industrial
 2. Création du sous-domaine Ingestion & Transformation des données
 3. Création du sous-domaine Analyse des données
@@ -180,7 +229,7 @@ Sélection d'une partition via une année et un mois à traiter:
 11. Composition du lignage
 12. Création du produit de données Production
    
-### Création du domaine Data-Lake-IoT-Industrial
+#### Création du domaine Data-Lake-IoT-Industrial
 ![Screenshot application OpenMetaData: création d'un domaine](images/omd_domaine.png)
 
 *Left-1st-sidebar: Data Marketplace > Domaines > Ajouter un domaine > Remplir les champs*
@@ -188,12 +237,12 @@ Sélection d'une partition via une année et un mois à traiter:
 Notes:
 * Si un champ d'étiquettes, un glossaire et une équipe n'ont pas encore été créée, ils pourront être ajouté après coup
 
-### Création des sous-domaines *Ingestion & Transformation des données* et *Analyse des données*
+#### Création des sous-domaines *Ingestion & Transformation des données* et *Analyse des données*
 ![Screenshot application OpenMetaDatra: création d'un sous-domaine](images/omd_sous-domaine.png)
 
 *Depuis la page du domaine*
 
-### Création des équipes *Data Engineering* et *Data Analytics*
+#### Création des équipes *Data Engineering* et *Data Analytics*
 ![Screenshot application OpenMetaData: création d'équipes](images/omd_equipes.png)
 
 *Left-1st-sidebar: Paramètres > Gestion des utilisateurs et des équipes > Équipes*
@@ -201,7 +250,7 @@ Notes:
 Notes: 
 * Le premier niveau est l'organisation (une seule possible)
 
-### Création des utilisateurs
+#### Création des utilisateurs
 ![Screenshot application OpenMetaData: création des utilisateurs](images/omd_utilisateurs.png)
 
 *Left-1st-sidebar: Paramètres > Gestion des utilisateurs et des équipes > Utilisateurs*
@@ -210,8 +259,7 @@ Notes:
 * Si les rôles et les parsonnages n'ont pas encore été crée, ils peuvent être ajoutés après coup.
 * Création d'administrateur possible
 
-
-### Création d'un champ d'étiquette
+#### Création d'un champ d'étiquette
 ![Screenshot application OpenMetaData: création d'un champ d'étiquette](images/omd_champ_etiquettes.png)
 
 Left-1st-sidebar: Gouverner > Classification > Left-2nd-sidebar: Ajouter une classification > Remplir les champs
@@ -219,7 +267,7 @@ Left-1st-sidebar: Gouverner > Classification > Left-2nd-sidebar: Ajouter une cla
 Notes:
 * Si un domaine et une équipe n'ont pas encore été créée, ils pourront être ajouté après coup
 
-### Création d'un glossaire
+#### Création d'un glossaire
 ![Screenshot application OpenMetaData: création d'un glossaire](images/omd_glossaire.png)
 
 Left-1st-sidebar: Gouverner > Glossaire > Left-2nd-sidebar: Ajouter un glossaire > Remplir les champs
@@ -227,7 +275,7 @@ Left-1st-sidebar: Gouverner > Glossaire > Left-2nd-sidebar: Ajouter un glossaire
 Notes:
 * Si un champ d'étiquettes n'est pas encore défini, les étiquettes pourront être ajoutées après coup
 
-### Création d'un service Storage S3 minIo
+#### Création d'un service Storage S3 minIo
 ![Screenshot application OpenMetaData: création d'un service de stockage](images/omd_service_stockage.png)
 
 Left-1st-sidebar: Paramètres > Services > Stockages > Ajouter un service
@@ -237,7 +285,7 @@ Left-1st-sidebar: Paramètres > Services > Stockages > Ajouter un service
 * Endpoint URL: http://minio:9000
 * Client URL: http://minio:9001
 
-#### Création de manifest pour guider openmetadata dans l'extraction des métadonnées
+##### Création de manifest pour guider openmetadata dans l'extraction des métadonnées
 
 * Schéma JSON: https://github.com/open-metadata/OpenMetadata/blob/main/openmetadata-spec/src/main/resources/json/schema/metadataIngestion/storage/containerMetadataConfig.json
 
@@ -245,11 +293,11 @@ Left-1st-sidebar: Paramètres > Services > Stockages > Ajouter un service
 
 * Voir: [openmetadata/manifests]
 
-#### Alternative: création d'un service database datalake en config S3
+##### Alternative: création d'un service database datalake en config S3
 
 Alternative suggérée par Harley et Jawad
 
-### Création d'un service pipeline airflow
+#### Création d'un service pipeline airflow
 ![Screenshot application OpenMetaData: création d'un service pipeline](images/omd_service_pipeline.png)
 
 Left-1st-sidebar: Paramètres > Services > Pipeline > Ajouter un service
@@ -259,13 +307,13 @@ Left-1st-sidebar: Paramètres > Services > Pipeline > Ajouter un service
 * username & password: airflow & airflow
 
 
-### Création du lignage
+#### Création du lignage
 ![Screenshot application OpenMetaData: création d'un lignage](images/omd_lignage.png)
 
 Depuis la page d'un conteneur > onglet: Lignage
 
 
-### Création du produit de données Production
+#### Création du produit de données Production
 
 *Left-1st-sidebar: Data Marketplace > Domaines > Ajouter un domaine > Remplir les champs*
 
@@ -274,13 +322,38 @@ Notes:
 
 ---
 
-## Gouvernance via minIO
+## 🖥️​ Interfaces utilisateurs/administrateurs
+
+Différentes interfaces sont disponibles lorsque les conteneurs dockers sont actifs.
+
+### 🖥️ MinIO & Airflow
+
+* Visitez http://localhost:9001
+* Connexions possibles (voir [./.env] file pour les mdp factices)
+  * admin
+  * data-engineer
+  * data-analyst
+* Visitez http://localhost:8080
+* Connexion possible:
+  * airflow (mdp airflow)
+
+### 🖥️ OpenMetaData & Airflow
+
+* Visitez http://localhost:8585
+* Connexion possible 
+  * cesar.gattano@gmail.com (mdp réel Al**...)
+  * admin@open-metadata.org (mdp admin)
+* Visitez http://localhost:8081
+* Connexion possible:
+  * admin (mdp admin)
 
 ---
 
-## 💡​ Useful links
+## 💡​ Liens utiles
 
-### minIO
+Voici une liste de lien ayant été jugé utile lors de ce projet
+
+### 💡 minIO
 
 * Introductory tutorial: https://blog.stephane-robert.info/docs/services/stockage/minio/
 * https://www.reddit.com/r/selfhosted/comments/1svxsx1/minio_repository_was_archived_on_apr_25_2026/?utm_source=chatgpt.com
@@ -305,21 +378,21 @@ Note: minIO n'est plus maintenu dans sa version open-source. La communauté semb
 * https://blog.stephane-robert.info/docs/services/stockage/garage/
 * https://garagehq.deuxfleurs.fr/
 
-### quay.io
+### 💡 quay.io
 
 * https://blog.stephane-robert.info/docs/conteneurs/registres/quay-io/
 
-### boto3
+### 💡 boto3
 
 * https://docs.aws.amazon.com/boto3/latest/guide/s3-uploading-files.html
 * https://www.akabi.eu/how-python-developers-can-simulate-aws-s3-locally-with-minio/
 
-### PySpark
+### 💡 PySpark
 
 * Configuration of Spark session for minIO: https://blog.stackademic.com/create-your-local-object-storage-with-minio-pyspark-and-delta-lake-48157309bb94
 
 
-### OpenMetaData
+### 💡 OpenMetaData
 
 * https://docs.open-metadata.org/v1.12.x/quick-start/getting-started
 
@@ -328,15 +401,15 @@ Note: minIO n'est plus maintenu dans sa version open-source. La communauté semb
 * https://docs.open-metadata.org/v1.12.x/how-to-guides/data-governance/domains-&-data-products
 
 
-### Authentification IAM
+### 💡 Authentification IAM
 
 * https://blog.stephane-robert.info/docs/services/identite/fondamentaux/bases-iam/
 
 ---
 
-## 📔​ Logbook
+## 🗓️ Logbook
 
-### Day 1
+### 📅 Day 1
 * Download data from: https://zenodo.org/records/15277168
 * Explore the data: `src/explore.ipynb`
 * Data architecture modelisation: `diagrams/DB_schema.drawio`
@@ -345,7 +418,7 @@ Note: minIO n'est plus maintenu dans sa version open-source. La communauté semb
   - minIO community étant archivé, je vais tout de même utiliser minIO pour ce projet.
   - Pour le projet fil rouge, je me pencherai sur garage à la place.
 
-### Day 2
+### 📅 Day 2
 * Create docker compose for minIO
   - image from quay.io (redHat): https://quay.io/repository/
   - tried to follow tutorial: https://quay.io/tutorial/ but stucked on step 4 waiting for push while push was done...
@@ -361,13 +434,13 @@ Note: minIO n'est plus maintenu dans sa version open-source. La communauté semb
 * Upload des 5 fichiers csv dans un bucket S3: `./src/upload_raw_files.py`
   - Create a python script with boto3: https://www.akabi.eu/how-python-developers-can-simulate-aws-s3-locally-with-minio/
  
-### Day 3
+### 📅 Day 3
 * Vérification de l'intégrité des fichiers envoyés via hashlib.md5
 * Mise en place des conteneurs airflow (repris du brief ReseauAzur)
 * Test de DAGs tutoriels
 * Mise en place du premier DAG raw -> staging
 
-### Day 4
+### 📅 Day 4
 * Finalisation du DAG raw -> staging
   * Tache 1 (parallèles)
     * Transformation des données (colonnes lower case, timestamp en datetime, elapsedTime présent optionel, label -> isAnomaly (bool), ajout uuid et production_line)
@@ -393,7 +466,7 @@ Note: minIO n'est plus maintenu dans sa version open-source. La communauté semb
     * partition yaer=/month= conservée
     * Sauvegarde en fichier parquet
 
-### Day 5
+### 📅 Day 5
 * Add constraints 
   * Task 1: in first DAG for each column
     * Check unique columns
@@ -418,7 +491,7 @@ Note: minIO n'est plus maintenu dans sa version open-source. La communauté semb
     * Region: `us-east-1` (minIO ignore ce champ mais il est obligatoire pour openmetadata)
     * Note: GetMetrics fail: semble normal avec minIO car basé sur une API AWS CloudWatch qui minIO ne reproduit pas.
 
-# Day 6:
+### 📅 Day 6:
 * Creation of a context in openmetadata
   * create domains
   * create teams
@@ -432,8 +505,15 @@ Note: minIO n'est plus maintenu dans sa version open-source. La communauté semb
 * Execute Metadata Agent in openmetadata to discover metadata in ingest them in OpenMetaData
 * Hand-writing for descriptions, owners, tiers, statement (Bronze-Silver-Gold)
 
-# Day 7
+### 📅 Day 7
+* Writing report in Latex
 
-TODO: Voir pour faire le lignage
+### 📅 Day 8
+* Writing report in Latex
+* Object lifecycle
+  * Mise en place des durées de vie avec `mc ilm rule`
+* Archivage
+  * Mise en place d'un DAG airflow dédié
+  * Une solution simple via mc n'a pas été trouvé car le bucket archive est dans le même cluster minio
+* Finalisation du README.md
 
-TODO: faire un notebook pour inspecter la couche curated et le modèle en étoile
